@@ -1,0 +1,179 @@
+app:
+  title: Scaffolded Backstage App
+  #baseUrl: http://localhost:3000
+  baseUrl: http://localhost:7007 # This is for docker development, it is not recommended to use this in production, the production baseUrl is stored in app-config.production.yaml
+
+organization:
+  name: My Company
+
+backend:
+  # Used for enabling authentication, secret is shared by all backend plugins
+  # See https://backstage.io/docs/auth/service-to-service-auth for
+  # information on the format
+  # auth:
+  #   keys:
+  #     - secret: ${BACKEND_SECRET}
+  baseUrl: http://localhost:7007
+  listen:
+    port: 7007
+    # Uncomment the following host directive to bind to specific interfaces
+    # host: 127.0.0.1
+  csp:
+    connect-src: ["'self'", 'http:', 'https:']
+    # Content-Security-Policy directives follow the Helmet format: https://helmetjs.github.io/#reference
+    # Default Helmet Content-Security-Policy values can be removed by setting the key to false
+  cors:
+    #origin: http://localhost:3000
+    origin: http://localhost:7007 # This is for docker development, it is not recommended to use this in production, the production origin is stored in app-config.production.yaml
+    methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
+    credentials: true
+  # This is for local development only, it is not recommended to use this in production
+  # The production database configuration is stored in app-config.production.yaml
+  database:
+    client: better-sqlite3
+    connection: ':memory:'
+  # workingDirectory: /tmp # Use this to configure a working directory for the scaffolder, defaults to the OS temp-dir
+
+integrations:
+  gitlab:
+    - host: gitlab.com
+      apiBaseUrl: https://gitlab.com/api/v4
+      token: ${GITLAB_TOKEN}
+
+
+
+  github:
+    - host: github.com
+      # This is a Personal Access Token or PAT from GitHub. You can find out how to generate this token, and more information
+      # about setting up the GitHub integration here: https://backstage.io/docs/integrations/github/locations#configuration
+      token: ${GITHUB_TOKEN}
+    ### Example for how to add your GitHub Enterprise instance using the API:
+    # - host: ghe.example.net
+    #   apiBaseUrl: https://ghe.example.net/api/v3
+    #   token: ${GHE_TOKEN}
+    
+repoProvisioner:
+  webhookSecret: ${REPO_PROVISIONER_WEBHOOK_SECRET}
+  #requestsProjectId: cloudopsedge/repo-requests
+  requestsProjectId: cloudopsedge/platform/repo-requests
+
+proxy:
+  ### Example for how to add a proxy endpoint for the frontend.
+  ### A typical reason to do this is to handle HTTPS and CORS for internal services.
+  # endpoints:
+  #   '/test':
+  #     target: 'https://example.com'
+  #     changeOrigin: true
+
+# Reference documentation http://backstage.io/docs/features/techdocs/configuration
+# Note: After experimenting with basic setup, use CI/CD to generate docs
+# and an external cloud storage when deploying TechDocs for production use-case.
+# https://backstage.io/docs/features/techdocs/how-to-guides#how-to-migrate-from-techdocs-basic-to-recommended-deployment-approach
+techdocs:
+  builder: 'local' # Alternatives - 'external'
+  generator:
+    #runIn: 'docker' # Alternatives - 'local'
+    #runIn: 'docker'     # ← causes Docker-in-Docker issues
+    runIn: 'local'      # ← runs mkdocs directly in container
+
+  publisher:
+    type: 'local' # Alternatives - 'googleGcs' or 'awsS3'. Read documentation for using alternatives.
+
+auth:
+  dangerouslyDisableDefaultAuthPolicy: true # This is not recommended for production, but it is useful for development and testing. See https://backstage.io/docs/auth/authorization#default-auth-policy for more information.
+  # see https://backstage.io/docs/auth/ to learn about auth providers
+  providers:
+    # See https://backstage.io/docs/auth/guest/provider
+    guest: {}
+
+scaffolder:
+  # see https://backstage.io/docs/features/software-templates/configuration for software template options
+
+catalog:
+  providers:
+    gitlab:
+      catalog-scan:
+        host: gitlab.com # <--- THIS IS THE MISSING VALUE
+        group: 'cloudopsedge'
+        #entityFilename: '/catalog-info.yaml'
+        entityFilename: 'catalog-info.yaml'
+        #entityFilename: '**/catalog-info.yaml' # recurside glob pattern - Not Works
+        projectPattern: '.*' #projectPattern: 'SpringDemo' # Or use '.*' to find ALL repos with a catalog-info.yaml
+        #branch: 'main'
+
+        schedule:
+          frequency: { minutes: 1 }
+          timeout:   { minutes: 1 }
+
+      # nanthaAccount:
+      #   host: gitlab.com # <--- THIS IS THE MISSING VALUE
+      #   entityFilename: 'templates/all-templates.yaml'
+      #   projectPattern: '.*' 
+      #   branch: 'main'
+      #   schedule:
+      #     frequency: { minutes: 1 }
+      #     timeout:   { minutes: 1 }
+
+    keycloakOrg:
+      default:
+        baseUrl: https://localhost:8080/keycloak
+        loginRealm: backstage
+        realm: backstage
+        clientId: backstage-client
+        clientSecret: tjAzPh2ILkCuOBZbLXsyJK1HfaHLpKna
+        hierarchical: true
+        schedule:
+          frequency:
+            minutes: 5
+          timeout:
+            minutes: 3
+          initialDelay:
+            seconds: 15
+  import:
+    entityFilename: catalog-info.yaml
+    pullRequestBranchName: backstage-integration
+  rules:
+    #- allow: [Component, System, API, Resource, Location]
+    - allow: [Component, System, API, Resource, Location, Template, Domain, Group, User]
+  locations:
+    # - type: url
+    #   #target: https://gitlab.com/cloudopsedge/backstage-templates/-/raw/main/catalog-info.yaml
+    #   target:  https://gitlab.com/cloudopsedge/backstage-templates/-/blob/main/templates/all-templates.yaml
+    #   #https://gitlab.com/cloudopsedge/backstage-templates/-/blob/main/templates/all-templates.yaml
+    #   rules:
+    #     - allow: [Template, Location]
+
+    # Local example data, file locations are relative to the backend process, typically `packages/backend`
+    - type: file
+      target: ../../examples/entities.yaml
+
+    # Local example template
+    - type: file
+      target: ../../examples/template/template.yaml
+      rules:
+        - allow: [Template]
+
+    # Local example organizational data
+    - type: file
+      target: ../../examples/org.yaml
+      rules:
+        - allow: [User, Group]
+
+    ## Uncomment these lines to add more example data
+    # - type: url
+    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/all.yaml
+
+    ## Uncomment these lines to add an example org
+    # - type: url
+    #   target: https://github.com/backstage/backstage/blob/master/packages/catalog-model/examples/acme-corp.yaml
+    #   rules:
+    #     - allow: [User, Group]
+
+kubernetes:
+  # see https://backstage.io/docs/features/kubernetes/configuration for kubernetes configuration options
+
+# see https://backstage.io/docs/permissions/getting-started for more on the permission framework
+permission:
+  # setting this to `false` will disable permissions
+  #enabled: true
+  enabled: false
